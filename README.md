@@ -2,11 +2,13 @@
 
 A LangGraph agent that answers natural-language questions about countries:
 
-> *"What is the capital and population of Brazil?"* → **Brazil's capital is Brasília, and its population is 212,583,750.**
+> *"What is the capital and population of Brazil?"* → **The capital of Brazil is Brasília, and its population is 214,211,951.**
 
 Every fact in an answer comes from the [REST Countries API](https://restcountries.com). The LLM is used only to understand the question and to phrase the answer. It never supplies facts, and a deterministic check rejects any answer containing a number that isn't in the source data.
 
-**Live demo:** `<your-deployment-url>` · **API docs:** `<your-deployment-url>/docs`
+**Live demo:** https://country-agent-3pc5.onrender.com · **API docs:** https://country-agent-3pc5.onrender.com/docs
+
+> Hosted on Render's free plan, which sleeps when idle: the first request after a pause can take 30–60 s while it wakes up.
 
 ---
 
@@ -106,13 +108,13 @@ curl -s localhost:8000/api/ask -H 'content-type: application/json' \
 {
   "request_id": "d41a3467c6a749cd",
   "status": "answered",            // answered | partial | needs_clarification | out_of_scope | invalid_input | error
-  "answer": "Brazil's capital is Brasília, and its population is 212,583,750.",
+  "answer": "The capital of Brazil is Brasília, and its population is 214,211,951.",
   "answer_source": "llm",          // llm (generated + verified) | template (deterministic) | system (guardrail)
   "countries": [{
     "query": "Brazil", "status": "found", "name": "Brazil", "matched_by": "exact_name",
     "facts": {
       "capital":    {"value": ["Brasília"], "display": "Brasília"},
-      "population": {"value": 212583750,    "display": "212,583,750"}
+      "population": {"value": 214211951,    "display": "214,211,951"}
     },
     "missing_fields": [], "candidates": [], "flag_png": "https://flags.restcountries.com/v5/w640/br.png"
   }],
@@ -169,7 +171,8 @@ python -m evals.run_evals --base-url https://<your-deployment>   # evals against
   - The full graph with a fake LLM: every route and degradation path.
   - The HTTP layer: response contract, status codes, per-IP and global rate limiting (including spoofed `X-Forwarded-For`), timeouts, probes and request IDs.
   - The OpenAI wire format: strict schema, temperature, error mapping.
-- **Evals** (`evals/questions.yaml`, 23 cases, all passing against the live APIs): the brief's three examples, multiple countries, borders, typos, abbreviations, native names, ISO codes, ambiguous ("Congo", "Virgin Islands") and unknown countries, a follow-up after clarifying, unsupported fields, out-of-scope requests, prompt injection and invalid input. The runner exits non-zero on any failure, so it can gate a deploy.
+- **Evals** (`evals/questions.yaml`, 23 cases, all passing both in-process against the live APIs and against the Render deployment): the brief's three examples, multiple countries, borders, typos, abbreviations, native names, ISO codes, ambiguous ("Congo", "Virgin Islands") and unknown countries, a follow-up after clarifying, unsupported fields, out-of-scope requests, prompt injection and invalid input. The runner exits non-zero on any failure, so it can gate a deploy.
+- **Verified on the deployment:** requests carrying a different forged `X-Forwarded-For` each are still counted as one client and get `429` at the limit; a forged `CF-Connecting-IP` is rejected by Cloudflare (`403`) before it reaches the app.
 
 ---
 

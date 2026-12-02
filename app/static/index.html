@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Country Information Agent</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #14171c; --muted: #5d6673; --line: #e3e6eb;
+    --accent: #2457d6; --accent-ink: #fff; --ok: #1d7a46; --warn: #a65d00; --bad: #b42318;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #171a20; --ink: #e8eaee; --muted: #9aa3af; --line: #2a2f38;
+            --accent: #6b93ff; --accent-ink: #0f1115; --ok: #4cc38a; --warn: #f0a44b; --bad: #f97066; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 12px 14px; font: inherit; color: inherit; background: var(--card);
+          border: 1px solid var(--line); border-radius: 10px; outline: none; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  button { padding: 0 18px; font: inherit; font-weight: 600; border: 0; border-radius: 10px;
+           background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 28px; }
+  .chip { font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
+          background: var(--card); color: var(--muted); cursor: pointer; }
+  .chip:hover { color: var(--ink); border-color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px;
+          color: var(--muted); margin-bottom: 12px; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 11px;
+           text-transform: uppercase; letter-spacing: .04em; border: 1px solid currentColor; }
+  .s-answered { color: var(--ok); } .s-partial, .s-needs_clarification { color: var(--warn); }
+  .s-out_of_scope, .s-invalid_input { color: var(--muted); } .s-error { color: var(--bad); }
+  .answer { white-space: pre-wrap; font-size: 16px; margin: 0; }
+  .warn { margin-top: 12px; font-size: 13px; color: var(--warn); }
+  .countries { display: grid; gap: 12px; margin-top: 18px; }
+  .country { border-top: 1px solid var(--line); padding-top: 14px; }
+  .country h3 { margin: 0 0 8px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+  .country h3 img { height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 5px 0; vertical-align: top; border-bottom: 1px dashed var(--line); }
+  td:first-child { color: var(--muted); width: 34%; padding-right: 12px; }
+  details { margin-top: 18px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .trace { margin: 10px 0 0; padding: 0; list-style: none; font-family: var(--mono); font-size: 12px; }
+  .trace li { display: grid; grid-template-columns: 150px 64px 1fr; gap: 8px; padding: 4px 0;
+              border-bottom: 1px solid var(--line); }
+  .trace .ms { color: var(--muted); text-align: right; }
+  .trace .d { overflow-wrap: anywhere; }
+  footer { margin-top: 36px; font-size: 12px; color: var(--muted); }
+  footer a { color: inherit; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
+             border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite;
+             vertical-align: -2px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌍 Country Information Agent</h1>
+  <p class="sub">Ask about capitals, population, currencies, languages, borders and more. Answers are grounded in the REST Countries API.</p>
+
+  <form id="ask">
+    <input id="q" name="question" maxlength="500" autocomplete="off" required
+           placeholder="e.g. What is the capital and population of Brazil?" aria-label="Your question">
+    <button id="go" type="submit">Ask</button>
+  </form>
+  <div class="chips" id="examples"></div>
+
+  <section id="out" aria-live="polite"></section>
+
+  <footer>
+    Data: <a href="https://restcountries.com" target="_blank" rel="noopener">REST Countries v5</a> ·
+    <a href="/docs">API docs</a> · <a href="/api/info">service info</a>
+  </footer>
+</main>
+
+<script>
+const EXAMPLES = [
+  "What is the population of Germany?",
+  "What currency does Japan use?",
+  "What is the capital and population of Brazil?",
+  "Compare the area of India and China",
+  "Which countries border Switzerland?",
+  "Is Norway in the EU?",
+  "Tell me about Congo",
+  "What's the GDP of France?",
+];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const label = (f) => f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+for (const ex of EXAMPLES) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = ex;
+  b.onclick = () => { $("q").value = ex; ask(ex); };
+  $("examples").appendChild(b);
+}
+
+$("ask").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
+
+async function ask(question) {
+  question = question.trim();
+  if (!question) return;
+  $("go").disabled = true;
+  $("out").innerHTML = `<div class="card"><span class="spinner"></span>Thinking…</div>`;
+  try {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question}),
+    });
+    const data = await res.json();
+    render(data, res.status);
+  } catch (err) {
+    $("out").innerHTML = `<div class="card"><p class="answer s-error">Network error - please try again.</p></div>`;
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+function render(d, httpStatus) {
+  if (!d.answer) {  // ErrorResponse (429 / 504 / 500)
+    $("out").innerHTML = `<div class="card"><div class="meta"><span class="badge s-error">${esc(d.error || httpStatus)}</span></div>
+      <p class="answer">${esc(d.message || "Something went wrong.")}</p></div>`;
+    return;
+  }
+  const countries = (d.countries || []).filter((c) => c.status === "found" && Object.keys(c.facts).length);
+  const countryHtml = countries.map((c) => `
+    <div class="country">
+      <h3>${c.flag_png ? `<img src="${esc(c.flag_png)}" alt="" onerror="this.remove()">` : ""}${esc(c.name)}</h3>
+      <table>${Object.entries(c.facts).map(([k, f]) => `<tr><td>${esc(label(k))}</td><td>${esc(f.display)}</td></tr>`).join("")}
+      ${(c.missing_fields || []).map((m) => `<tr><td>${esc(label(m))}</td><td><em>not available</em></td></tr>`).join("")}</table>
+    </div>`).join("");
+  const trace = (d.trace || []).map((t) =>
+    `<li><span>${esc(t.node)}</span><span class="ms">${t.ms.toFixed(0)} ms</span><span class="d">${esc(t.detail)}</span></li>`).join("");
+
+  $("out").innerHTML = `
+    <div class="card">
+      <div class="meta">
+        <span class="badge s-${esc(d.status)}">${esc(d.status.replace(/_/g, " "))}</span>
+        <span>answer: ${esc(d.answer_source)}</span><span>·</span><span>${Math.round(d.latency_ms)} ms</span>
+      </div>
+      <p class="answer">${esc(d.answer)}</p>
+      ${(d.warnings || []).map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join("")}
+      ${countryHtml ? `<div class="countries">${countryHtml}</div>` : ""}
+      <details><summary>Agent trace · request ${esc(d.request_id)}</summary><ul class="trace">${trace}</ul></details>
+    </div>`;
+}
+</script>
+</body>
+</html>

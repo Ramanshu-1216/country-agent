@@ -1,0 +1,23 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: country-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_FORMAT
+        value: json
+      # Render sits behind Cloudflare, which overwrites this header with the real caller IP.
+      # (X-Forwarded-For is appended to, so its leftmost entry is caller-controlled.)
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: WEB_CONCURRENCY
+        value: "1" # free plan has 512 MB RAM
+      - key: OPENAI_API_KEY
+        sync: false # set in the Render dashboard
+      - key: RESTCOUNTRIES_API_KEY
+        sync: false

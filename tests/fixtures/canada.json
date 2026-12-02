@@ -1,0 +1,53 @@
+{
+  "names": {
+    "alternates": [],
+    "common": "Canada",
+    "native": {
+      "eng": {"common": "Canada", "official": "Canada"},
+      "fra": {"common": "Canada", "official": "Canada"}
+    },
+    "official": "Canada"
+  },
+  "codes": {"alpha_2": "CA", "alpha_3": "CAN", "ccn3": "124", "cioc": "CAN", "fifa": "CAN", "fips": "CA", "gec": "CA"},
+  "capitals": [
+    {
+      "attributes": {"administrative": false, "constitutional": false, "executive": false, "judicial": false, "legislative": false, "primary": true},
+      "coordinates": {"lat": 45.42, "lng": -75.7},
+      "name": "Ottawa"
+    }
+  ],
+  "flag": {
+    "description": "The flag of Canada is composed of a red vertical band on the hoist and fly sides and a central white square that is twice the width of the vertical bands. A large eleven-pointed red maple leaf is centered in the white square.",
+    "emoji": "🇨🇦",
+    "url_png": "https://flags.restcountries.com/v5/w640/ca.png",
+    "url_svg": "https://flags.restcountries.com/v5/svg/ca.svg"
+  },
+  "region": "Americas",
+  "subregion": "North America",
+  "area": {"kilometers": 9984670, "miles": 3855101.1},
+  "borders": ["USA"],
+  "calling_codes": ["1"],
+  "cars": {"driving_side": "right", "signs": ["CDN"]},
+  "classification": {"dependency": false, "dependency_type": "", "disputed": false, "iso_status": "official", "sovereign": true, "un_member": true, "un_observer": false},
+  "continents": ["North America"],
+  "coordinates": {"lat": 60, "lng": -95},
+  "currencies": [{"code": "CAD", "name": "Canadian dollar", "symbol": "$"}],
+  "date": {"start_of_week": "sunday"},
+  "demonyms": {"eng": {"f": "Canadian", "m": "Canadian"}, "fra": {"f": "Canadienne", "m": "Canadien"}},
+  "economy": {"gini_coefficient": {"2022": 31.5}},
+  "government_type": "Federal parliamentary constitutional monarchy",
+  "landlocked": false,
+  "languages": [
+    {"bcp47": "en", "iso639_1": "en", "iso639_3": "eng", "name": "English", "native_name": "English"},
+    {"bcp47": "fr", "iso639_1": "fr", "iso639_3": "fra", "name": "French", "native_name": "français"}
+  ],
+  "links": {"official": "https://www.canada.ca", "wikipedia": "https://en.wikipedia.org/wiki/Canada"},
+  "memberships": {"african_union": false, "arab_league": false, "asean": false, "brics": false, "commonwealth": true, "eu": false, "eurozone": false, "g20": true, "g7": true, "nato": true, "oecd": true, "opec": false, "schengen": false, "un": true},
+  "number_format": {"decimal_separator": ".", "thousands_separator": ","},
+  "parent": {"alpha_2": "", "alpha_3": ""},
+  "population": 41798407,
+  "timezones": ["UTC-08:00", "UTC-07:00", "UTC-06:00", "UTC-05:00", "UTC-04:00", "UTC-03:30"],
+  "tlds": [".ca"],
+  "units": {"measurement_system": "metric", "temperature_scale": "Celsius"},
+  "uuid": "189581ed-44b0-47d7-9849-6b097401a7d6"
+}

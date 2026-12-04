@@ -1,25 +1,19 @@
-"""Async client for the REST Countries v5 API.
+"""Async client for the REST Countries v5 API (v1-v4, incl. the brief's v3.1, are deprecated).
 
-Responsibilities
-----------------
-* Talk HTTP: auth header, timeouts, bounded concurrency, retries with backoff that honour
-  `Retry-After`, and mapping of status codes onto typed errors.
-* Resolve a free-text country mention to exactly one record - or say clearly that it is
-  ambiguous / unknown. Resolution is a cascade from cheapest + most precise to broadest:
+Handles auth, timeouts, bounded concurrency, retries on 429 / 5xx / network errors that honour
+`Retry-After`, and maps status codes onto typed errors. A miss is a 200 with no objects, so a
+400 or 404 means our request is wrong: it is raised, never retried.
 
-    1. ISO code       (`codes.alpha_2/{X}` or `codes.alpha_3/{X}`)   e.g. "JP", "DEU"
-    2. Exact name     (`names.common/{name}`)                         e.g. "Japan"
-    3. Name search    (`name?q=` - common/official/alternate/native)  e.g. "Deutschland"
-    4. Translations   (`names.translations?q=`)                       e.g. "Allemagne"
+`resolve()` turns a free-text mention into one record, trying the cheapest lookup first:
 
-  Search steps can return several records ("Congo", "Korea"); we only auto-pick when one is an
-  exact (normalised) name match, otherwise we return the candidates so the agent can ask.
-* Cache resolutions (TTL) and de-duplicate concurrent lookups of the same name.
+    1. ISO code      codes.alpha_2/{X}, codes.alpha_3/{X}           "JP", "DEU"
+    2. Exact name    names.common/{name}                            "Japan"
+    3. Name search   name?q= (common, official, alternate, native)  "Deutschland"
+    4. Translations  names.translations?q=                          "Allemagne"
 
-Notes
------
-v1-v4 of this API (including the v3.1 endpoint in the original brief) now return
-`countries.version_deprecated`; v5 requires a bearer key and returns `{"data": {"objects": []}}`.
+A search may match several records ("Korea"): one exact normalised name match is picked,
+otherwise the candidates are returned so the agent can ask. Results are cached with a TTL and
+concurrent lookups of the same name share one request.
 """
 
 from __future__ import annotations
@@ -122,9 +116,8 @@ def common_name(country: Country) -> str:
 
 
 def _distinguishing_name(query: str) -> Callable[[Country], str]:
-    """Label for a clarification choice: the official name ("Republic of the Congo" beats
-    "Congo" / "DRC"), unless that just repeats the user's words - the British Virgin Islands'
-    official name is plain "Virgin Islands" - in which case the common name is clearer."""
+    """Clarification label: the official name, or the common name if the official one just
+    repeats the query (the British Virgin Islands' official name is "Virgin Islands")."""
 
     def label(country: Country) -> str:
         official = str((country.get("names") or {}).get("official") or "")
@@ -249,11 +242,7 @@ class RestCountriesClient:
             return self._directory
 
     async def ping(self, max_age_s: float = 0.0) -> bool:
-        """Cheap upstream health probe (used by /ready).
-
-        The result is reused for `max_age_s`, and concurrent probes share one call: /ready is
-        public, and every uncached hit would spend the shared upstream quota (20 req / 10 s).
-        """
+        """Upstream health probe for /ready, reused for `max_age_s` so it can't burn the quota."""
         async with self._ping_lock:
             if self._ping_result and time.monotonic() - self._ping_result[0] < max_age_s:
                 return self._ping_result[1]
@@ -385,7 +374,7 @@ class RestCountriesClient:
         if status == 410:
             raise UpstreamError("REST Countries API version is no longer active (410)")
         if status >= 400:
-            # 400 / 404: we built a bad request. Never retried; free accounts are disabled above 15% 4xx.
+            # 400 / 404: our request is wrong. Not retried (free accounts are disabled at >15% 4xx).
             raise UpstreamError(f"REST Countries returned {status}: {_error_code(response)}")
 
         try:

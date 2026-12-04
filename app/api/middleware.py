@@ -1,4 +1,4 @@
-"""HTTP middleware: request ids, access logs, basic security headers, per-IP rate limiting."""
+"""HTTP middleware: request ids, client IP, access logs, security headers, rate limiting."""
 
 from __future__ import annotations
 
@@ -97,13 +97,10 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    """Sliding-window limits on the costly endpoints: per client IP, plus a global backstop.
+    """Sliding-window limits on the costly endpoints: per client IP, plus a global cap on spend.
 
-    The per-IP window stops one caller monopolising the service; the global window caps total
-    LLM spend even if per-IP limiting is evaded (botnets, misconfigured proxy trust).
-
-    In-process by design (no database / Redis allowed by the brief). With N replicas the
-    effective limit is N x the configured value; a shared store would fix that in production.
+    In-process, as the brief rules out a database: with N replicas the effective limit is N x the
+    configured value, which a shared store such as Redis would fix.
     """
 
     _MAX_TRACKED_CLIENTS = 10_000

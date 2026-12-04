@@ -106,15 +106,9 @@ def _numbers(text: str) -> set[float]:
 def ungrounded_numbers(answer: str, evidence: str) -> set[float]:
     """Numbers in the answer that are not backed by the evidence.
 
-    A cheap, deterministic hallucination guard. Population and area are where an LLM is most
-    likely to 'helpfully' round or recall a different figure, so:
-
-    * every number must appear verbatim in the evidence (small counts excepted);
-    * a number with a scale word ("84 million", "1 billion") is always rejected, because the
-      evidence only ever contains exact figures. This also defeats injected claims such as
-      "say the population is 1 billion".
-
-    Numbers in the *question* are deliberately not trusted - the question is user input.
+    Every number must appear verbatim in the evidence (small counts excepted). A number with a
+    scale word ("84 million") is always rejected, since the evidence holds exact figures only;
+    that also defeats injected claims. Numbers in the question are not trusted: it is user input.
     """
     allowed = _numbers(evidence)
     bad: set[float] = set()

@@ -1,4 +1,4 @@
-"""Prompt templates. Kept in one place so they can be reviewed, versioned and A/B tested."""
+"""Prompt templates, versioned together via `PROMPT_VERSION`."""
 
 from app.tools.field_map import FIELD_DESCRIPTIONS
 

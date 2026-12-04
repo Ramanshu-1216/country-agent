@@ -6,7 +6,7 @@ class CountryAgentError(Exception):
 
 
 class UpstreamError(CountryAgentError):
-    """The REST Countries API failed in a way the user can't fix (5xx, timeout, network)."""
+    """A REST Countries call failed: 5xx, timeout, network, or a request the API rejected."""
 
 
 class UpstreamAuthError(UpstreamError):

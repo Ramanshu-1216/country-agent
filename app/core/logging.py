@@ -1,8 +1,8 @@
 """Structured logging with a per-request correlation id.
 
-JSON logs in production (one object per line, ready for Datadog / CloudWatch / Loki);
-human-readable text locally. The request id is carried in a ContextVar so every log line
-emitted while handling a request - including from inside graph nodes - is tagged with it.
+JSON logs in production (one object per line), human-readable text locally. The request id is
+carried in a ContextVar, so every log line emitted while handling a request, including from
+inside graph nodes, is tagged with it.
 """
 
 import json

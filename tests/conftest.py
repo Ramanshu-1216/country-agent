@@ -77,8 +77,7 @@ BRAZIL = make_country(
 )
 INDIA = make_country("India", alpha_2="IN", alpha_3="IND", population=1417492000)
 BIOT = make_country("British Indian Ocean Territory", alpha_2="IO", alpha_3="IOT", population=0)
-# Names as the live v5 API has them: the Republic of the Congo's *common* name is plain "Congo",
-# so an exact-name lookup for "Congo" hits it even though people often mean the DRC.
+# Names as in live v5 data: the Republic of the Congo's common name is plain "Congo".
 DR_CONGO = make_country(
     "DRC",
     official="Democratic Republic of the Congo",

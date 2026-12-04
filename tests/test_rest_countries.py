@@ -46,8 +46,7 @@ async def test_short_name_that_is_not_a_code_falls_through(
 async def test_404_is_an_error_not_a_miss(
     api: respx.MockRouter, client: RestCountriesClient
 ) -> None:
-    # Docs: 404 = unknown endpoint or non-readable property, i.e. *our* request is wrong.
-    # Treating it as "no match" would silently answer "not found" for every country.
+    # Per the docs a 404 means our request is wrong; read as a miss, every country is "not found".
     api.get("/names.common/Japan").mock(return_value=httpx.Response(404))
     with pytest.raises(UpstreamError, match="404"):
         await client.resolve("Japan")
@@ -97,8 +96,7 @@ async def test_ambiguous_name_returns_candidates_by_population(
 async def test_colloquially_ambiguous_name_is_not_auto_picked(
     api: respx.MockRouter, client: RestCountriesClient
 ) -> None:
-    # Live v5 data: "Congo" is the Republic of the Congo's exact common name, but users asking
-    # about "Congo" often mean the DRC - so we must ask rather than silently pick one.
+    # "Congo" exactly matches the Republic of the Congo, but users often mean the DRC: ask.
     api.get("/names.common/Congo").mock(return_value=httpx.Response(200, json=page(ROC)))
     api.get("/name").mock(return_value=httpx.Response(200, json=page(ROC, DR_CONGO)))
     res = await client.resolve("congo")
@@ -276,8 +274,7 @@ async def test_directory_paginates(api: respx.MockRouter, client: RestCountriesC
     directory = await client.directory()
     assert directory.name_for("FRA") == "France" and directory.name_for("deu") == "Germany"
     assert route.call_count == 2
-    # The List endpoint is `/countries/v5` exactly: the live API 404s on a trailing slash
-    # (`general.route_not_found`), which httpx adds when joining the base URL with "".
+    # No trailing slash: the live API returns 404 for `/countries/v5/`.
     assert route.calls.last.request.url.path == "/countries/v5"
     await client.directory()  # cached
     assert route.call_count == 2

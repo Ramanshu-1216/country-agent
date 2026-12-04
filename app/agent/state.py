@@ -20,7 +20,7 @@ Status = Literal[
 AnswerSource = Literal["llm", "template", "system"]
 
 
-# --- LLM structured output (strict JSON schema: every field required, no defaults) -----------
+# LLM structured output: strict JSON schema, so every field is required and has no default.
 class CountryMention(BaseModel):
     mention: str = Field(description="The country exactly as the user wrote it.")
     name: str = Field(
@@ -48,7 +48,6 @@ class Intent(BaseModel):
     )
 
 
-# --- Per-country outcome ---------------------------------------------------------------------
 class FactOut(BaseModel):
     value: Any
     display: str

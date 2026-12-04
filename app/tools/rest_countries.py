@@ -52,26 +52,18 @@ logger = logging.getLogger(__name__)
 Country = dict[str, Any]
 ResolutionStatus = Literal["found", "not_found", "ambiguous"]
 
-# Heavy branches we never use; trimming them cuts the payload substantially.
+# Branches we never read; omitting them roughly halves each record.
 _OMIT_FIELDS = "names.translations,leaders,flag.colors,assets,postal_code,descriptions"
 _CODE_RE = re.compile(r"^[A-Za-z]{2,3}$")
 _MAX_CANDIDATES = 6
-# Search results come back sorted by common name, not relevance; ask for the free plan's maximum
-# page so an exact match can't hide past the first page.
+# Results are sorted by name, not relevance: fetch the free-plan maximum so an exact match is seen.
 _SEARCH_LIMIT = "100"
 
-# Short names that the dataset maps to exactly one record, but that people routinely use for
-# more than one country. Live v5 data: "Congo" is the Republic of the Congo's common name (the
-# DRC's is "DRC"), and "Virgin Islands" resolves to the British ones only. For these we skip the
-# exact-name shortcut and ask, listing official names so the choices are self-explanatory.
-# Kept as an explicit list on purpose: generic substring rules would wrongly flag "Guinea",
-# "Sudan", "Niger", "Dominica", ... which do resolve to the country the user means.
+# Names the dataset maps to a single record but people use for several countries: always ask.
+# An explicit list, because a substring rule would also catch Guinea, Sudan, Niger, Dominica, ...
 _COLLOQUIALLY_AMBIGUOUS = frozenset({"congo", "virgin islands"})
 
 
-# --------------------------------------------------------------------------------------------
-# Result types
-# --------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Resolution:
     query: str
@@ -107,9 +99,6 @@ class CountryDirectory:
         return out[:limit]
 
 
-# --------------------------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------------------------
 def normalise(text: str) -> str:
     """Case-, accent- and whitespace-insensitive form used for exact-name comparison."""
     text = unicodedata.normalize("NFKD", text)
@@ -167,9 +156,6 @@ def _wait(state: RetryCallState) -> float:
     return backoff
 
 
-# --------------------------------------------------------------------------------------------
-# Client
-# --------------------------------------------------------------------------------------------
 class RestCountriesClient:
     def __init__(
         self,
@@ -190,8 +176,7 @@ class RestCountriesClient:
         self._directory_loaded_at = 0.0
         self._directory_ttl_s = directory_ttl_s
         self._directory_lock = asyncio.Lock()
-        # The List endpoint is the base URL itself. Joining the base with "" would give a trailing
-        # slash, which the API rejects with 404 `general.route_not_found`, so use it absolute.
+        # The List endpoint is the bare base URL; with a trailing slash the API returns 404.
         self._list_url = str(http.base_url).rstrip("/")
         self._ping_result: tuple[float, bool] | None = None
         self._ping_lock = asyncio.Lock()
@@ -215,7 +200,6 @@ class RestCountriesClient:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    # -- public API ------------------------------------------------------------------------
     async def resolve(self, query: str) -> Resolution:
         """Resolve a country mention to one record. Cached + single-flight per name."""
         key = normalise(query)
@@ -281,7 +265,6 @@ class RestCountriesClient:
             self._ping_result = (time.monotonic(), ok)
             return ok
 
-    # -- resolution cascade ----------------------------------------------------------------
     async def _resolve_uncached(self, query: str) -> Resolution:
         q = query.strip()
 
@@ -353,7 +336,6 @@ class RestCountriesClient:
         logger.info("country directory loaded", extra={"countries": len(names_by_alpha3)})
         return CountryDirectory(names_by_alpha3, searchable)
 
-    # -- HTTP ------------------------------------------------------------------------------
     async def _get(self, path: str, params: dict[str, str] | None = None) -> list[Country]:
         objects, _ = await self._get_page(path, params)
         return objects
@@ -395,8 +377,7 @@ class RestCountriesClient:
             raise UpstreamError(f"REST Countries unreachable: {type(exc).__name__}") from exc
 
         status = response.status_code
-        # A miss is 200 with an empty list. 404 means the endpoint or property itself is
-        # unknown (our bug, or an API change), so it must surface, not read as "no match".
+        # A miss is a 200 with no objects, so a 404 means a wrong path and must not read as a miss.
         if status in (401, 403):
             raise UpstreamAuthError(
                 f"REST Countries rejected the request ({status}): {_error_code(response)}"
@@ -404,8 +385,7 @@ class RestCountriesClient:
         if status == 410:
             raise UpstreamError("REST Countries API version is no longer active (410)")
         if status >= 400:
-            # 400 / 404 = we built a bad request: a bug on our side, surface it loudly. (Free
-            # accounts are disabled if >15% of a month's requests fail, so never retry these.)
+            # 400 / 404: we built a bad request. Never retried; free accounts are disabled above 15% 4xx.
             raise UpstreamError(f"REST Countries returned {status}: {_error_code(response)}")
 
         try:

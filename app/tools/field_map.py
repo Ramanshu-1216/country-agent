@@ -114,7 +114,6 @@ def _join(items: list[str]) -> str:
     return ", ".join(i for i in items if i)
 
 
-# -- extractors -------------------------------------------------------------------------------
 def _official_name(c: Country, _: CountryDirectory) -> Fact | None:
     name = (c.get("names") or {}).get("official")
     return Fact(name, name) if name else None

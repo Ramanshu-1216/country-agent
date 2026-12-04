@@ -65,8 +65,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             try:
                 response = await call_next(request)
             except Exception:
-                # Handled here (not by an app exception handler) so the error response and its
-                # log line still carry the request id; the outer server-error layer has lost it.
+                # Handled here so the response and log line still carry the request id.
                 logger.exception("unhandled error")
                 response = JSONResponse(
                     status_code=500,

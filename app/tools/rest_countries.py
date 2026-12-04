@@ -56,6 +56,9 @@ ResolutionStatus = Literal["found", "not_found", "ambiguous"]
 _OMIT_FIELDS = "names.translations,leaders,flag.colors,assets,postal_code,descriptions"
 _CODE_RE = re.compile(r"^[A-Za-z]{2,3}$")
 _MAX_CANDIDATES = 6
+# Search results come back sorted by common name, not relevance; ask for the free plan's maximum
+# page so an exact match can't hide past the first page.
+_SEARCH_LIMIT = "100"
 
 # Short names that the dataset maps to exactly one record, but that people routinely use for
 # more than one country. Live v5 data: "Congo" is the Republic of the Congo's common name (the
@@ -155,7 +158,7 @@ def _is_retryable(exc: BaseException) -> bool:
 
 def _wait(state: RetryCallState) -> float:
     """Exponential backoff with jitter, but never sooner than the server's Retry-After."""
-    backoff = wait_exponential_jitter(initial=0.3, max=4.0)(state)
+    backoff = wait_exponential_jitter(multiplier=0.3, max=4.0)(state)
     exc = state.outcome.exception() if state.outcome else None
     if isinstance(exc, _RetryableStatus):
         retry_after = exc.response.headers.get("Retry-After", "")
@@ -187,6 +190,9 @@ class RestCountriesClient:
         self._directory_loaded_at = 0.0
         self._directory_ttl_s = directory_ttl_s
         self._directory_lock = asyncio.Lock()
+        # The List endpoint is the base URL itself. Joining the base with "" would give a trailing
+        # slash, which the API rejects with 404 `general.route_not_found`, so use it absolute.
+        self._list_url = str(http.base_url).rstrip("/")
         self._ping_result: tuple[float, bool] | None = None
         self._ping_lock = asyncio.Lock()
 
@@ -286,7 +292,7 @@ class RestCountriesClient:
                 return Resolution(query, "found", objects[0], "iso_code")
 
         if normalise(q) in _COLLOQUIALLY_AMBIGUOUS:
-            objects = await self._get("/name", {"q": q, "limit": "25"})
+            objects = await self._get("/name", {"q": q, "limit": _SEARCH_LIMIT})
             if len(objects) > 1:
                 return self._ambiguous(query, objects, label=_distinguishing_name(q))
 
@@ -298,7 +304,7 @@ class RestCountriesClient:
             ("/name", "name_search"),
             ("/names.translations", "translation_search"),
         ):
-            objects = await self._get(path, {"q": q, "limit": "25"})
+            objects = await self._get(path, {"q": q, "limit": _SEARCH_LIMIT})
             if objects:
                 return self._pick(query, objects, label)
 
@@ -332,7 +338,7 @@ class RestCountriesClient:
         offset = 0
         while True:
             objects, more = await self._get_page(
-                "", {"limit": "100", "offset": str(offset), "response_fields": fields}
+                self._list_url, {"limit": "100", "offset": str(offset), "response_fields": fields}
             )
             for c in objects:
                 name = common_name(c)
@@ -389,8 +395,8 @@ class RestCountriesClient:
             raise UpstreamError(f"REST Countries unreachable: {type(exc).__name__}") from exc
 
         status = response.status_code
-        if status == 404:
-            return [], False  # unknown value for a readable property => no match
+        # A miss is 200 with an empty list. 404 means the endpoint or property itself is
+        # unknown (our bug, or an API change), so it must surface, not read as "no match".
         if status in (401, 403):
             raise UpstreamAuthError(
                 f"REST Countries rejected the request ({status}): {_error_code(response)}"
@@ -398,7 +404,8 @@ class RestCountriesClient:
         if status == 410:
             raise UpstreamError("REST Countries API version is no longer active (410)")
         if status >= 400:
-            # 400 = we built a bad request: a bug on our side, surface it loudly.
+            # 400 / 404 = we built a bad request: a bug on our side, surface it loudly. (Free
+            # accounts are disabled if >15% of a month's requests fail, so never retry these.)
             raise UpstreamError(f"REST Countries returned {status}: {_error_code(response)}")
 
         try:

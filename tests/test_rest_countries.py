@@ -35,11 +35,32 @@ async def test_short_name_that_is_not_a_code_falls_through(
     api: respx.MockRouter, client: RestCountriesClient
 ) -> None:
     api.get("/codes.alpha_2/XY").mock(return_value=httpx.Response(200, json=page()))
-    api.get("/names.common/xy").mock(return_value=httpx.Response(404))
+    # Live v5: a miss is 200 with an empty list, never a 404.
+    api.get("/names.common/xy").mock(return_value=httpx.Response(200, json=page()))
     api.get("/name").mock(return_value=httpx.Response(200, json=page()))
     api.get("/names.translations").mock(return_value=httpx.Response(200, json=page()))
     api.get("").mock(return_value=httpx.Response(200, json=page()))
     assert (await client.resolve("xy")).status == "not_found"
+
+
+async def test_404_is_an_error_not_a_miss(
+    api: respx.MockRouter, client: RestCountriesClient
+) -> None:
+    # Docs: 404 = unknown endpoint or non-readable property, i.e. *our* request is wrong.
+    # Treating it as "no match" would silently answer "not found" for every country.
+    api.get("/names.common/Japan").mock(return_value=httpx.Response(404))
+    with pytest.raises(UpstreamError, match="404"):
+        await client.resolve("Japan")
+
+
+async def test_name_search_requests_the_free_plan_maximum_page(
+    api: respx.MockRouter, client: RestCountriesClient
+) -> None:
+    # Results are sorted alphabetically, so an exact match could sit past a small first page.
+    api.get("/names.common/Deutschland").mock(return_value=httpx.Response(200, json=page()))
+    route = api.get("/name").mock(return_value=httpx.Response(200, json=page(GERMANY)))
+    await client.resolve("Deutschland")
+    assert route.calls.last.request.url.params["limit"] == "100"
 
 
 async def test_name_search_picks_exact_native_name(
@@ -255,6 +276,9 @@ async def test_directory_paginates(api: respx.MockRouter, client: RestCountriesC
     directory = await client.directory()
     assert directory.name_for("FRA") == "France" and directory.name_for("deu") == "Germany"
     assert route.call_count == 2
+    # The List endpoint is `/countries/v5` exactly: the live API 404s on a trailing slash
+    # (`general.route_not_found`), which httpx adds when joining the base URL with "".
+    assert route.calls.last.request.url.path == "/countries/v5"
     await client.directory()  # cached
     assert route.call_count == 2
 

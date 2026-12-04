@@ -79,7 +79,7 @@ Unknown names get fuzzy "did you mean" suggestions from a lazily loaded in-memor
 
 | Concern | How it's handled |
 |---|---|
-| **Upstream failures** | `httpx` timeouts (6 s read, 3 s connect); up to 3 attempts with exponential backoff and jitter on timeouts, network errors, 5xx and 429; `Retry-After` honoured; 401/403/400 never retried. Each failure maps to a typed error (`UpstreamAuthError`, `UpstreamRateLimited`, `UpstreamError`). |
+| **Upstream failures** | `httpx` timeouts (6 s read, 3 s connect); up to 3 attempts with exponential backoff and jitter on timeouts, network errors, 5xx and 429; `Retry-After` honoured; 4xx never retried. A miss is a `200` with an empty list, so a `404` (unknown endpoint or property) is raised as an error rather than read as "country not found". Otherwise an API change would quietly turn every answer into "not found". Each failure maps to a typed error (`UpstreamAuthError`, `UpstreamRateLimited`, `UpstreamError`). |
 | **Upstream rate limits** | REST Countries allows 20 requests per 10 s per key. A semaphore caps in-flight calls, the response cache absorbs repeats, and concurrent lookups of the same country share a single request. |
 | **Caching** | Resolutions are cached for 6 h (population syncs upstream every 4 h); the country index for 24 h. Errors are never cached. In-memory by design, since the brief rules out a database. |
 | **Payload size** | `response_fields_omit` drops translations, leaders, flag colours and similar fields, which shrinks each record substantially. |
@@ -165,7 +165,7 @@ make eval      # end-to-end evals against real OpenAI + REST Countries
 python -m evals.run_evals --base-url https://<your-deployment>   # evals against a deployment
 ```
 
-- **Unit and integration tests** (72, no network):
+- **Unit and integration tests** (74, no network):
   - The HTTP client: the resolution cascade, ambiguity, caching, single-flight lookups, retries, 429 and `Retry-After`, auth errors and malformed payloads.
   - Every field extractor, the grounding check and the template answers.
   - The full graph with a fake LLM: every route and degradation path.
@@ -207,7 +207,7 @@ tests/  evals/  Dockerfile  render.yaml  .github/workflows/ci.yml
 - **The grounding check covers numbers, not names.** It catches invented, rounded or injected figures ("84 million", "1 billion"); small counts (≤ 20) are allowed so the model can say "3 languages". It doesn't prove that every name in the answer came from the evidence; that relies on the prompt, the facts-only evidence and `temperature=0`. A stricter option is to always return the template answer and use the LLM only for intent.
 - **Two LLM calls per answer.** Synthesis adds about 0.5–1.5 s and some cost, in exchange for natural answers. For single-fact questions the template answer is already good, so synthesis could be skipped there.
 - **State is per process.** The cache and the rate limiters live in memory, so with N replicas each has its own cache and the effective limits are N × the configured values. In production both would move to Redis (ruled out here by the "no database" constraint).
-- **Upstream quota.** The free REST Countries plan has a monthly request cap and a 20 req/10 s edge limit. Caching keeps usage low, but heavy traffic would need a paid plan or a periodic snapshot of the dataset.
+- **Upstream quota.** The free REST Countries plan allows **1,000 requests a month** (then a short grace period, then `403` until the monthly reset) and 20 requests per 10 s. A known country costs 1 request; a typo or alternate name up to 4, plus 3 to load the country index (cached 24 h). The 6-hour cache absorbs repeats, but on a host that sleeps when idle the cache is lost on every wake-up. Real traffic would need a paid plan, or a periodic snapshot of the ~250 records (3 requests) with all lookups done locally. Free accounts are also disabled if more than 15% of a month's requests fail with 4xx, which is why the client never retries a 4xx and treats a `404` as a bug.
 - **Free-tier hosting** sleeps when idle, so the first request after a pause can take 30–60 s.
 - **`/metrics` is public.** Fine for a demo; in production it would be scraped over a private network or behind the ingress, not exposed to the internet.
 - **Ambiguity list is curated.** "Congo" and "Virgin Islands" are handled explicitly; another colloquially ambiguous name that the dataset happens to map to one record would be answered for that record until it's added to the list.
